@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecPulse — Live Web Security Auditor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
+          <path d="M8.5 12.2l2.2 2.2 4.8-4.8" />
+        </svg>
+        <span class="brand-name">SecPulse</span>
+      </a>
+      <nav class="topbar-nav" aria-label="Primary">
+        <a href="/docs" target="_blank" rel="noopener" class="nav-link">API Docs</a>
+        <span class="nav-pill" title="Private & loopback IP addresses are blocked before requests leave the server">SSRF Guard Active</span>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="scan-panel" aria-labelledby="scan-heading">
+      <div class="scan-head">
+        <h1 id="scan-heading">Audit website security headers, TLS, cookies, and CORS</h1>
+        <p class="scan-sub">Passive, read-only inspection with copy-ready Nginx, FastAPI, and Express patches plus PDF export.</p>
+      </div>
+
+      <form id="scan-form" class="scan-form" novalidate>
+        <label for="url-input" class="sr-only">Target URL</label>
+        <div class="input-wrap">
+          <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+          </svg>
+          <input
+            id="url-input"
+            name="url"
+            type="url"
+            placeholder="https://example.com"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+        </div>
+        <button id="scan-btn" type="submit" class="btn-primary">
+          <span class="btn-label">Run Audit</span>
+        </button>
+      </form>
+
+      <div class="preset-row" aria-label="Quick targets">
+        <span class="preset-label">Try:</span>
+        <button type="button" class="preset-chip" data-url="https://github.com">github.com</button>
+        <button type="button" class="preset-chip" data-url="https://example.com">example.com</button>
+        <button type="button" class="preset-chip" data-url="https://cloudflare.com">cloudflare.com</button>
+        <button type="button" class="preset-chip preset-chip-test" data-url="http://127.0.0.1">Test SSRF Block (127.0.0.1)</button>
+      </div>
+
+      <div id="error-banner" class="error-banner" role="alert" hidden></div>
+    </section>
+
+    <div class="workspace">
+      <section class="results-col" aria-live="polite">
+        <div id="empty-state" class="empty-state">
+          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="14" rx="2" />
+            <path d="M8 20h8M12 18v2M7 9l3 3-3 3M12 15h5" />
+          </svg>
+          <h2>Enter a public URL to start a passive audit</h2>
+          <p>SecPulse evaluates 5 security domains (100 points total), validates DNS targets against SSRF, and stores each report locally for PDF export.</p>
+        </div>
+
+        <div id="loading-state" class="loading-state" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <div>
+            <h2>Inspecting target...</h2>
+            <p id="loading-url" class="mono-muted"></p>
+          </div>
+        </div>
+
+        <div id="report-view" class="report-view" hidden>
+          <div class="report-summary">
+            <div class="grade-block">
+              <div id="grade-badge" class="grade-badge">—</div>
+              <div>
+                <div class="score-line">
+                  <span id="score-val" class="score-num">0</span>
+                  <span class="score-max">/ 100</span>
+                </div>
+                <div id="report-url" class="report-url mono-muted"></div>
+              </div>
+            </div>
+            <div class="summary-actions">
+              <div class="meta-chips">
+                <span id="meta-status" class="meta-chip">HTTP —</span>
+                <span id="meta-latency" class="meta-chip">— ms</span>
+                <span id="meta-tls" class="meta-chip">TLS —</span>
+              </div>
+              <a id="pdf-btn" class="btn-secondary" href="#" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                </svg>
+                <span>Export PDF</span>
+              </a>
+            </div>
+          </div>
+
+          <div id="category-bars" class="category-grid"></div>
+
+          <div class="findings-header">
+            <h2>Audit Findings</h2>
+            <div class="filter-group" role="tablist" aria-label="Filter findings">
+              <button type="button" class="filter-btn active" data-filter="all">All (<span id="cnt-all">0</span>)</button>
+              <button type="button" class="filter-btn" data-filter="fail">Fail (<span id="cnt-fail">0</span>)</button>
+              <button type="button" class="filter-btn" data-filter="warn">Warn (<span id="cnt-warn">0</span>)</button>
+              <button type="button" class="filter-btn" data-filter="pass">Pass (<span id="cnt-pass">0</span>)</button>
+            </div>
+          </div>
+
+          <div id="findings-list" class="findings-list"></div>
+        </div>
+      </section>
+
+      <aside class="history-col" aria-labelledby="history-heading">
+        <div class="history-head">
+          <h2 id="history-heading">Recent Scans</h2>
+          <span id="history-count" class="history-count">0</span>
+        </div>
+        <div id="history-list" class="history-list">
+          <p class="history-empty">No scans saved yet.</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
